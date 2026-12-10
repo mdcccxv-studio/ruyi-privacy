@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approve a Ruyi account</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+  :root { --ink: #101418; --muted: #5B6670; --teal: #0E7C6B; --bg: #FFFFFF; --card: #F4F6F7; --line: #E1E6E9; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #E9EEF1; --muted: #A3AEB6; --teal: #3DD6B5; --bg: #0F1720; --card: #17222C; --line: #2A3944; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 Manrope, system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; }
+  p { margin: 0 0 12px; }
+  .meta { color: var(--muted); font-size: 15px; }
+  a { color: var(--teal); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 20px 0; }
+  .row { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; }
+  .row input { margin-top: 5px; width: 20px; height: 20px; }
+  button { font: inherit; font-weight: 700; border-radius: 12px; padding: 14px 18px; border: 1px solid transparent; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .approve { background: var(--teal); color: #fff; }
+  .decline { background: transparent; color: var(--ink); border-color: var(--line); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .status { font-weight: 700; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Approve a Ruyi account</h1>
+<p class="meta">MDCCCXV STUDIO. Ruyi is a learning app for ages 13 and up.</p>
+
+<div id="loading"><p>Checking this link…</p></div>
+
+<div id="error" class="hidden">
+  <div class="card">
+    <p class="status">This link can't be used.</p>
+    <p id="error-text"></p>
+    <p>Ask the learner to open Ruyi and send you a new link.</p>
+  </div>
+</div>
+
+<div id="decided" class="hidden">
+  <div class="card">
+    <p class="status" id="decided-title"></p>
+    <p id="decided-text"></p>
+    <p>You can close this page.</p>
+  </div>
+</div>
+
+<div id="form" class="hidden">
+  <p>A learner aged 13 to 17 has asked you to approve their Ruyi account. Nothing about their learning is kept until you decide.</p>
+
+  <div class="card">
+    <p><strong>What Ruyi does</strong></p>
+    <p>Ruyi teaches programming with short lessons and questions, and keeps the learner's progress. Some lessons are written on the phone by Shifu, Ruyi's teaching model. Shifu's lessons are checked before they are shown.</p>
+    <p><strong>What we collect</strong></p>
+    <p>The learner's name, email, month and year of birth, and their learning: goals, answers, explanations opened, progress and streak. From you: your email address, your decision today, and the version of the documents you read. No ads, no selling of data, and no analytics for a 13 to 17 account.</p>
+    <p><strong>Your choice about lessons</strong></p>
+    <p>Lessons Shifu writes and the learner's answers can be used to improve Ruyi — but only if you say yes below. If you say no, the app still works the same.</p>
+    <p><strong>If you don't decide</strong></p>
+    <p>The account stays closed and is deleted 14 days after it was made.</p>
+    <p>Read the <a href="terms.html" target="_blank" rel="noopener">terms of use</a> and the <a href="privacy.html" target="_blank" rel="noopener">privacy policy</a>. Questions: <a href="mailto:mdcccxv@gmail.com">mdcccxv@gmail.com</a>.</p>
+  </div>
+
+  <div class="row">
+    <input type="checkbox" id="training">
+    <label for="training">Yes, the lessons Shifu writes for this learner and their answers may be used to improve Ruyi. This can be changed later in the app.</label>
+  </div>
+
+  <p class="meta">You are approving this account for the learner who sent you this link. Please don't post the link publicly.</p>
+
+  <div class="actions">
+    <button class="approve" id="approve">Approve this account</button>
+    <button class="decline" id="decline">Decline</button>
+  </div>
+  <p class="meta hidden" id="sending">Sending your decision…</p>
+</div>
+
+<script>
+const config = {"url":"https://bhzwyiyvrbmfhismtrlt.supabase.co/functions/v1","key":"sb_publishable_iPMMlC26zUPLRiaCAjPzbQ_fYkHc59a","version":"2026-12-10"};
+const token = new URLSearchParams(location.search).get("t");
+const $ = (id) => document.getElementById(id);
+
+function show(id) {
+  for (const part of ["loading", "error", "decided", "form"]) $(part).classList.add("hidden");
+  $(id).classList.remove("hidden");
+}
+
+async function call(endpoint, body) {
+  const res = await fetch(config.url + "/" + endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: config.key },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || "Something went wrong. Please try again.");
+  return data;
+}
+
+function fail(message) {
+  $("error-text").textContent = message;
+  show("error");
+}
+
+if (!token) {
+  fail("The link is missing its code.");
+} else {
+  call("get-guardian-request", { token })
+    .then((request) => {
+      if (request.status === "approved") {
+        $("decided-title").textContent = "You already approved this account.";
+        $("decided-text").textContent = "The learner can use Ruyi now. If you change your mind about lessons improving Ruyi, the learner can change that in the app under You.";
+        return show("decided");
+      }
+      if (request.status === "declined") {
+        $("decided-title").textContent = "You declined this account.";
+        $("decided-text").textContent = "The account stays closed and is deleted 14 days after it was made. The learner can ask another adult to approve it.";
+        return show("decided");
+      }
+      if (!request.open) {
+        return fail("This link has expired or was replaced by a newer one.");
+      }
+      show("form");
+    })
+    .catch((e) => fail(e.message));
+}
+
+async function decide(decision) {
+  $("approve").disabled = true;
+  $("decline").disabled = true;
+  $("sending").classList.remove("hidden");
+  try {
+    await call("decide-guardian-consent", {
+      token,
+      decision,
+      documentVersion: config.version,
+      training: $("training").checked,
+    });
+    if (decision === "approve") {
+      $("decided-title").textContent = "Thank you. The account is approved.";
+      $("decided-text").textContent = "The learner can use Ruyi now. You can change the lessons choice later in the app under You.";
+    } else {
+      $("decided-title").textContent = "You declined this account.";
+      $("decided-text").textContent = "The account stays closed and is deleted 14 days after it was made.";
+    }
+    show("decided");
+  } catch (e) {
+    $("approve").disabled = false;
+    $("decline").disabled = false;
+    $("sending").classList.add("hidden");
+    fail(e.message);
+  }
+}
+
+$("approve").addEventListener("click", () => decide("approve"));
+$("decline").addEventListener("click", () => decide("decline"));
+</script>
+</main>
+</body>
+</html>
